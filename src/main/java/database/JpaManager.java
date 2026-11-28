@@ -1,7 +1,9 @@
 package database;
 
-import java.lang.reflect.Method;
-import java.util.Map;
+import java.io.File;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 /** Gestion JPA sans dependance compilee vers Hibernate ou un driver JDBC. */
@@ -19,13 +21,8 @@ public final class JpaManager {
 
         try {
             loadDriver(config.get("db.driver"));
-            Properties properties = buildJpaProperties(config);
-            String unitName = valueOrDefault(config.get("jpa.persistence-unit"), "ApplicationPU");
-
-            Class<?> persistence = Class.forName("jakarta.persistence.Persistence");
-            Method create = persistence.getMethod(
-                    "createEntityManagerFactory", String.class, Map.class);
-            entityManagerFactory = create.invoke(null, unitName, properties);
+            Properties properties = buildHibernateProperties(config);
+            entityManagerFactory = buildHibernateFactory(config, properties);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(
                     "Impossible d'initialiser JPA. Ajoutez Jakarta Persistence et un provider JPA dans WEB-INF/lib.", e);
@@ -40,7 +37,7 @@ public final class JpaManager {
         }
     }
 
-    private static Properties buildJpaProperties(DatabaseConfig config) {
+    private static Properties buildHibernateProperties(DatabaseConfig config) {
         Properties properties = new Properties();
         copyIfPresent(config, properties, "db.driver", "jakarta.persistence.jdbc.driver");
         copyIfPresent(config, properties, "db.url", "jakarta.persistence.jdbc.url");
@@ -52,16 +49,77 @@ public final class JpaManager {
         return properties;
     }
 
+    private static Object buildHibernateFactory(DatabaseConfig config,
+            Properties properties) throws Exception {
+        Class<?> configurationClass = Class.forName("org.hibernate.cfg.Configuration");
+        Object configuration = configurationClass.getDeclaredConstructor().newInstance();
+
+        configurationClass.getMethod("setProperties", Properties.class)
+                .invoke(configuration, properties);
+
+        for (Class<?> entityClass : findEntities(config.get("entity.package"))) {
+            configurationClass.getMethod("addAnnotatedClass", Class.class)
+                    .invoke(configuration, entityClass);
+        }
+
+        return configurationClass.getMethod("buildSessionFactory")
+                .invoke(configuration);
+    }
+
+    private static List<Class<?>> findEntities(String packageName)
+            throws Exception {
+        if (packageName == null || packageName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La propriete entity.package est obligatoire");
+        }
+
+        List<Class<?>> entities = new ArrayList<>();
+        String path = packageName.replace('.', '/');
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        java.util.Enumeration<URL> resources = loader.getResources(path);
+
+        while (resources.hasMoreElements()) {
+            URL resource = resources.nextElement();
+            if (!"file".equals(resource.getProtocol())) {
+                continue;
+            }
+
+            File directory = new File(resource.toURI());
+            File[] files = directory.listFiles();
+            if (files == null) {
+                continue;
+            }
+
+            for (File file : files) {
+                if (!file.getName().endsWith(".class")
+                        || file.getName().contains("$")) {
+                    continue;
+                }
+
+                String className = packageName + "."
+                        + file.getName().substring(0, file.getName().length() - 6);
+                Class<?> type = Class.forName(className);
+                if (hasEntityAnnotation(type)) {
+                    entities.add(type);
+                }
+            }
+        }
+
+        return entities;
+    }
+
+    private static boolean hasEntityAnnotation(Class<?> type) {
+        return java.util.Arrays.stream(type.getAnnotations())
+                .anyMatch(annotation -> annotation.annotationType().getName()
+                        .equals("jakarta.persistence.Entity"));
+    }
+
     private static void copyIfPresent(DatabaseConfig config,
             Properties properties, String source, String target) {
         String value = config.get(source);
         if (value != null) {
             properties.setProperty(target, value);
         }
-    }
-
-    private static String valueOrDefault(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
     }
 
     public static Object createEntityManager() {

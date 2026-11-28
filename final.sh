@@ -4,11 +4,11 @@
 # CONFIGURATION
 # ==============================================================================
 TOMCAT_DIR="$HOME/Documents/S5/tomcat"
-APP_NAME="ApplicationTestCreationFramework"
+APP_NAME="AppMedicale"
 LIB_PATH="lib/*"
 
 # Nom du JAR que vous allez créer
-FRAMEWORK_JAR="Sprint10-bis-api.jar"
+FRAMEWORK_JAR="FrameworkFinal.jar"
 
 # Chemins de destination dans Tomcat
 TARGET_LIB_DIR="$TOMCAT_DIR/webapps/$APP_NAME/WEB-INF/lib"
