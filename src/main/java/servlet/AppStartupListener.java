@@ -11,6 +11,8 @@ import java.util.List;
 import controller.Controller;
 import controller.UrlMapping;
 import controller.Utilitaire;
+import database.DatabaseConfig;
+import database.JpaManager;
 import model.Mapping;
 import model.UrlMethod;
 
@@ -22,6 +24,7 @@ public class AppStartupListener implements ServletContextListener {
         ServletContext ctx = sce.getServletContext();
 
         try {
+            initializeDatabase(ctx);
             List<Class<?>> controllers = Utilitaire.getClassesAnnotated(
                     "controller",
                     Controller.class);
@@ -69,7 +72,20 @@ public class AppStartupListener implements ServletContextListener {
 
     @Override
     public void contextDestroyed(ServletContextEvent sce) {
-        // nothing to do
+        JpaManager.close();
+    }
+
+    private void initializeDatabase(ServletContext context) throws Exception {
+        String configPath = context.getInitParameter("database.config");
+        if (configPath == null || configPath.isBlank()) {
+            return;
+        }
+
+        DatabaseConfig config = DatabaseConfig.load(
+                configPath,
+                Thread.currentThread().getContextClassLoader());
+        JpaManager.initialize(config);
+        context.log("JPA initialise");
     }
 
 }

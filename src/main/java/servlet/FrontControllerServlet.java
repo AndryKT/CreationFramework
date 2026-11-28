@@ -24,6 +24,7 @@ import java.lang.reflect.Method;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.ArrayList;
 
 import controller.Controller;
 import controller.JsonResponse;
@@ -243,9 +244,13 @@ public class FrontControllerServlet extends HttpServlet {
                 return;
             }
 
-            Object result = controllerMethod.invoke(controllerInstance, arguments);
-
-            synchronizeMySession(request);
+            Object result;
+            try {
+                result = controllerMethod.invoke(controllerInstance, arguments);
+            } finally {
+                closeInjectedEntityManagers(controllerMethod, arguments);
+                synchronizeMySession(request);
+            }
 
             if (controllerMethod.isAnnotationPresent(JsonResponse.class)) {
                 if (result instanceof String) {
@@ -338,6 +343,11 @@ public class FrontControllerServlet extends HttpServlet {
                 continue;
             }
 
+            if (isEntityManagerType(parameter.getType())) {
+                arguments[index] = database.JpaManager.createEntityManager();
+                continue;
+            }
+
             Param param = parameter.getAnnotation(Param.class);
             String parameterName = param != null ? param.value() : parameter.getName();
 
@@ -362,6 +372,19 @@ public class FrontControllerServlet extends HttpServlet {
         }
 
         return arguments;
+    }
+
+    private boolean isEntityManagerType(Class<?> type) {
+        return "jakarta.persistence.EntityManager".equals(type.getName());
+    }
+
+    private void closeInjectedEntityManagers(Method method, Object[] arguments) {
+        Parameter[] parameters = method.getParameters();
+        for (int index = 0; index < parameters.length; index++) {
+            if (isEntityManagerType(parameters[index].getType())) {
+                database.JpaManager.closeEntityManager(arguments[index]);
+            }
+        }
     }
 
     
