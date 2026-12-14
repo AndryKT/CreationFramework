@@ -40,7 +40,7 @@ import controller.Auth;
 @MultipartConfig
 public class FrontControllerServlet extends HttpServlet {
 
-    private static final String MY_SESSION_ATTRIBUTE ="__creation_framework_my_session";
+    private static final String MY_SESSION_ATTRIBUTE = "__creation_framework_my_session";
 
     List<Class<?>> controllers;
     HashMap<UrlMethod, Mapping> urlMappings = new HashMap<>();
@@ -214,13 +214,13 @@ public class FrontControllerServlet extends HttpServlet {
 
             out.println(
                     urlKey.getMethod()
-                            + " "
-                            + urlKey.getUrl()
-                            + "<br>"
-                            + "Classe : " + mapping.getController()
-                            + "<br>"
-                            + "Méthode : " + mapping.getMethod()
-                            + "<br><br>");
+                    + " "
+                    + urlKey.getUrl()
+                    + "<br>"
+                    + "Classe : " + mapping.getController()
+                    + "<br>"
+                    + "Méthode : " + mapping.getMethod()
+                    + "<br><br>");
         }
 
         throw new ServletException("URL inconnue : " + path);
@@ -276,8 +276,20 @@ public class FrontControllerServlet extends HttpServlet {
                 }
 
                 String viewPath = mv.getView();
+
                 if (viewPath == null || viewPath.isBlank()) {
                     response.getWriter().println("Vue introuvable");
+                    return;
+                }
+
+                if (viewPath.startsWith("redirect:")) {
+                    String url = viewPath.substring("redirect:".length());
+
+                    if (!url.startsWith("/")) {
+                        url = "/" + url;
+                    }
+
+                    response.sendRedirect(request.getContextPath() + url);
                     return;
                 }
 
@@ -294,12 +306,12 @@ public class FrontControllerServlet extends HttpServlet {
             // Si la méthode ne retourne pas ModelAndView, afficher les infos basiques
             out.println(
                     "URL : " + path
-                            + "<br>"
-                            + "Méthode HTTP : " + httpMethod
-                            + "<br>"
-                            + "Classe : " + mapping.getController()
-                            + "<br>"
-                            + "Méthode : " + mapping.getMethod());
+                    + "<br>"
+                    + "Méthode HTTP : " + httpMethod
+                    + "<br>"
+                    + "Classe : " + mapping.getController()
+                    + "<br>"
+                    + "Méthode : " + mapping.getMethod());
 
         } catch (ClassNotFoundException
                 | NoSuchMethodException
@@ -361,12 +373,12 @@ public class FrontControllerServlet extends HttpServlet {
             } catch (IllegalArgumentException e) {
                 throw new ServletException(
                         "Impossible de convertir le paramètre '"
-                                + parameterName + "' vers " + parameter.getType().getSimpleName(),
+                        + parameterName + "' vers " + parameter.getType().getSimpleName(),
                         e);
             } catch (ReflectiveOperationException e) {
                 throw new ServletException(
                         "Impossible de construire l'objet "
-                                + parameter.getType().getName(),
+                        + parameter.getType().getName(),
                         e);
             }
         }
@@ -387,7 +399,6 @@ public class FrontControllerServlet extends HttpServlet {
         }
     }
 
-    
     // Retourne l'unique MySession associee a la session HTTP courante.
     private MySession getMySession(HttpServletRequest request) {
         HttpSession httpSession = request.getSession(true);
@@ -419,12 +430,11 @@ public class FrontControllerServlet extends HttpServlet {
 
     // Construit automatiquement un objet à partir des paramètres HTTP
     // Les noms des paramètres doivent correspondre aux noms des attributs
-
     private Object bindObject(Class<?> objectType,
             HttpServletRequest request) throws ReflectiveOperationException {
         Object object = createObject(objectType);
         // populateObject(object, request);
-        
+
         populateObject(object, request, "");
 
         return object;
@@ -436,7 +446,6 @@ public class FrontControllerServlet extends HttpServlet {
         return objectType.getDeclaredConstructor().newInstance();
     }
 
-  
     private void populateObject(Object object,
             HttpServletRequest request, String prefix)
             throws ReflectiveOperationException {
@@ -479,7 +488,7 @@ public class FrontControllerServlet extends HttpServlet {
                     Object convertedValue = convertValue(value, fieldType);
                     field.set(object, convertedValue);
                 } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("Impossible de convertir le champ '" + fieldName + "' vers " + fieldType.getSimpleName(),e);
+                    throw new IllegalArgumentException("Impossible de convertir le champ '" + fieldName + "' vers " + fieldType.getSimpleName(), e);
                 }
 
             } else {
@@ -565,24 +574,33 @@ public class FrontControllerServlet extends HttpServlet {
             }
         }
 
-        if (targetType == String.class)
+        if (targetType == String.class) {
             return value;
-        if (targetType == boolean.class || targetType == Boolean.class)
+        }
+        if (targetType == boolean.class || targetType == Boolean.class) {
             return Boolean.valueOf(value);
-        if (targetType == char.class || targetType == Character.class)
+        }
+        if (targetType == char.class || targetType == Character.class) {
             return value.charAt(0);
-        if (targetType == byte.class || targetType == Byte.class)
+        }
+        if (targetType == byte.class || targetType == Byte.class) {
             return Byte.valueOf(value);
-        if (targetType == short.class || targetType == Short.class)
+        }
+        if (targetType == short.class || targetType == Short.class) {
             return Short.valueOf(value);
-        if (targetType == int.class || targetType == Integer.class)
+        }
+        if (targetType == int.class || targetType == Integer.class) {
             return Integer.valueOf(value);
-        if (targetType == long.class || targetType == Long.class)
+        }
+        if (targetType == long.class || targetType == Long.class) {
             return Long.valueOf(value);
-        if (targetType == float.class || targetType == Float.class)
+        }
+        if (targetType == float.class || targetType == Float.class) {
             return Float.valueOf(value);
-        if (targetType == double.class || targetType == Double.class)
+        }
+        if (targetType == double.class || targetType == Double.class) {
             return Double.valueOf(value);
+        }
         if (targetType.isEnum()) {
             return Enum.valueOf(targetType.asSubclass(Enum.class), value);
         }
@@ -619,7 +637,7 @@ public class FrontControllerServlet extends HttpServlet {
 
         return mapFile;
     }
-    
+
     private void saveUploadedFile(MapFile mapFile) throws IOException, ServletException {
         if (uploadDirectory == null) {
             throw new ServletException(
